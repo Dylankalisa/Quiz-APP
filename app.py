@@ -3,6 +3,7 @@ from pydantic import BaseModel
 import joblib
 import pandas as pd
 from explain import get_feature_importance
+import os
 
 # Initialize the FastAPI app
 app = FastAPI(
@@ -63,9 +64,26 @@ async def predict_churn(user_data: UserData):
     native_churn_probability = float(churn_probability)
     native_explanations = {k: float(v) for k, v in explanations.items()}
 
+    # --- Configurable Risk Thresholds ---
+    # Load thresholds from environment variables, with defaults
+    low_threshold = float(os.environ.get("RISK_THRESHOLD_LOW", 0.3))
+    high_threshold = float(os.environ.get("RISK_THRESHOLD_HIGH", 0.7))
+
+    # Determine the risk level based on the churn probability
+    def get_risk_level(probability: float) -> str:
+        if probability < low_threshold:
+            return "Low"
+        elif low_threshold <= probability <= high_threshold:
+            return "Medium"
+        else:
+            return "High"
+
+    risk_level = get_risk_level(native_churn_probability)
+
     # Return the results in a JSON response
     return {
         "churn_probability": native_churn_probability,
+        "risk_level": risk_level,
         "explanations": native_explanations
     }
 
